@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日文五十音認讀練習</title>
+  <meta name="description" content="可自由選擇字集的日文五十音（平假名／片假名）認讀練習網頁，支援同行選項、錯題重練與日文發音。" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #f8fafc;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --background: #0b1120;
+        --card: #131c31;
+        --card-border: #1e293b;
+        --border: #334155;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #0b1120;
+      --card: #131c31;
+      --card-border: #1e293b;
+      --border: #334155;
+      --foreground: #f1f5f9;
+      --muted-foreground: #94a3b8;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+    }
+  </style>
+  <script>
+    (function () {
+      try {
+        const saved = localStorage.getItem('ilovejp-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 min-h-screen transition-colors duration-200">
+  <div class="max-w-3xl mx-auto px-4 py-6 sm:py-8 space-y-5">
+
+    <!-- Header -->
+    <header class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">日文五十音認讀練習</h1>
+        <p class="text-sm text-[var(--muted-foreground)] mt-1">
+          選擇字集後，直接點選對應的羅馬拼音作答。目標正確率 <span class="font-semibold text-[var(--foreground)]">80% 以上</span>。
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="themeToggleBtn" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer"
+          title="切換亮／暗色主題">
+          <span id="themeIcon" aria-hidden="true">🌙</span>
+          <span id="themeLabel">深色</span>
+        </button>
+        <button id="toggleSetupBtn" type="button"
+          class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+          字集設定
+        </button>
+        <button id="resetSessionBtn" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-[var(--card)] border border-[var(--border)] hover:bg-[var(--secondary)] transition cursor-pointer">
+          重新計分
+        </button>
+      </div>
+    </header>
+
+    <!-- Live KPI Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3" aria-label="練習統計">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">正確率</div>
+        <div class="mt-1 flex items-baseline gap-2">
+          <span id="statAccuracy" class="text-2xl font-bold tabular-nums">--%</span>
+          <span id="statBadge" class="text-xs font-medium px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)]">待作答</span>
+        </div>
+        <div class="mt-2 h-1.5 w-full rounded-full bg-[var(--secondary)] overflow-hidden relative">
+          <div id="accuracyBar" class="h-full rounded-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+          <div class="absolute top-0 bottom-0 w-0.5 bg-[var(--foreground)] opacity-40" style="left: 80%" title="80% 達標線"></div>
+        </div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">已答題數</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="statCorrect" class="text-2xl font-bold tabular-nums text-[var(--success)]">0</span>
+          <span class="text-sm text-[var(--muted-foreground)] tabular-nums">/ <span id="statTotal">0</span></span>
+        </div>
+        <div class="mt-1 text-xs text-[var(--muted-foreground)]">錯題：<span id="statWrong" class="tabular-nums font-medium text-[var(--foreground)]">0</span></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">目前連對</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="statStreak" class="text-2xl font-bold tabular-nums">0</span>
+          <span class="text-xs text-[var(--muted-foreground)]">題</span>
+        </div>
+        <div class="mt-1 text-xs text-[var(--muted-foreground)]">最佳：<span id="statBestStreak" class="tabular-nums font-medium text-[var(--foreground)]">0</span></div>
+      </div>
+
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">目前字集</div>
+        <div class="mt-1 flex items-baseline gap-1">
+          <span id="statPoolSize" class="text-2xl font-bold tabular-nums">10</span>
+          <span class="text-xs text-[var(--muted-foreground)]">字</span>
+        </div>
+        <div class="mt-1 text-xs text-[var(--muted-foreground)]" id="statScriptLabel">平假名</div>
+      </div>
+    </section>
+
+    <!-- Quiz Card -->
+    <main class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 sm:p-7 space-y-6 shadow-sm">
+      <!-- Top bar inside quiz card -->
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+        <div class="flex items-center gap-2">
+          <span id="currentRowTag" class="px-2 py-0.5 rounded-md bg-[var(--secondary)] text-[var(--foreground)] font-medium">あ行</span>
+          <span id="currentModeTag">同行選項</span>
+          <span id="roundProgress" class="tabular-nums"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="speakBtn" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer"
+            title="播放發音（快捷鍵 R）">
+            <span aria-hidden="true">🔊</span>
+            <span>發音</span>
+          </button>
+          <button id="skipBtn" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            換一題
+          </button>
+        </div>
+      </div>
+
+      <!-- Prompt Character -->
+      <div class="flex flex-col items-center justify-center py-4 sm:py-6 select-none">
+        <div id="kanaDisplay"
+          class="text-7xl sm:text-8xl font-bold leading-none tracking-normal text-[var(--foreground)] transition-transform duration-150">
+          あ
+        </div>
+        <div id="feedbackArea" class="min-h-[28px] mt-4 text-sm font-medium text-center flex items-center justify-center gap-2">
+          <span class="text-xs text-[var(--muted-foreground)]">點選下方對應的羅馬拼音（可用鍵盤 1–5）</span>
+        </div>
+      </div>
+
+      <!-- Choices Grid -->
+      <div id="choicesContainer" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Action Footer -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[var(--card-border)]">
+        <label class="inline-flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer select-none">
+          <input id="autoNextToggle" type="checkbox" checked class="accent-[var(--primary)]" />
+          答對後自動跳下一題
+        </label>
+        <div class="flex items-center gap-2">
+          <button id="nextBtn" type="button"
+            class="px-4 py-2 rounded-lg text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            下一題 →
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Setup Panel (Selectable Character Sets & Options) -->
+    <section id="setupPanel" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold">字集與練習模式</h2>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" data-preset="ak"
+            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            あ＋か行
+          </button>
+          <button type="button" data-preset="w1"
+            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            W1：あ～な（25字）
+          </button>
+          <button type="button" data-preset="all"
+            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            全選（46字）
+          </button>
+          <button type="button" data-preset="clear"
+            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            只留あ行
+          </button>
+        </div>
+      </div>
+
+      <!-- Row Selector -->
+      <div>
+        <div class="text-xs text-[var(--muted-foreground)] mb-2">點選要練習的行（可複選）</div>
+        <div id="rowButtons" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Script & Option Mode & Order -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[var(--card-border)]">
+        <div>
+          <div class="text-xs text-[var(--muted-foreground)] mb-2">字體</div>
+          <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
+            <button type="button" data-script="hira" class="script-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">平假名</button>
+            <button type="button" data-script="kata" class="script-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">片假名</button>
+            <button type="button" data-script="both" class="script-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">混合</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs text-[var(--muted-foreground)] mb-2">選項方式</div>
+          <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
+            <button type="button" data-optmode="row" class="optmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">同行（ka/ki/ku…）</button>
+            <button type="button" data-optmode="mixed" class="optmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">隨機混排</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-xs text-[var(--muted-foreground)] mb-2">出題順序</div>
+          <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
+            <button type="button" data-order="shuffle" class="order-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">不重複輪抽</button>
+            <button type="button" data-order="random" class="order-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">完全隨機</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sound setting -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[var(--muted-foreground)]">
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="speakOnAnswerToggle" type="checkbox" class="accent-[var(--primary)]" />
+          作答後自動唸出正確發音
+        </label>
+        <span id="speechSupportHint"></span>
+      </div>
+    </section>
+
+    <!-- Mistake Review & Summary -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-bold">錯題與紀錄</h2>
+          <span id="mistakeCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--muted-foreground)] tabular-nums">0 字</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="practiceMistakesBtn" type="button" disabled
+            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+            只練錯題
+          </button>
+          <button id="exitMistakesBtn" type="button"
+            class="hidden px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] hover:opacity-90 transition cursor-pointer">
+            返回一般字集
+          </button>
+          <button id="copySummaryBtn" type="button"
+            class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
+            複製今日紀錄
+          </button>
+        </div>
+      </div>
+
+      <div id="mistakeList" class="text-xs text-[var(--muted-foreground)]">
+        目前沒有答錯的字。答錯的字會自動收集到這裡，方便一鍵重練。
+      </div>
+      <div id="copyFeedback" class="text-xs text-[var(--success)] min-h-[16px]"></div>
+    </section>
+
+    <footer class="text-center text-xs text-[var(--muted-foreground)] pt-2 pb-4">
+      ilovejp · 個人日文五十音認讀練習
+    </footer>
+  </div>
+
+  <script>
+    const GOJUON_ROWS = [
+      {
+        id: 'a',
+        label: 'あ行',
+        sub: 'a i u e o',
+        chars: [
+          { hira: 'あ', kata: 'ア', romaji: 'a' },
+          { hira: 'い', kata: 'イ', romaji: 'i' },
+          { hira: 'う', kata: 'ウ', romaji: 'u' },
+          { hira: 'え', kata: 'エ', romaji: 'e' },
+          { hira: 'お', kata: 'オ', romaji: 'o' },
+        ]
+      },
+      {
+        id: 'k',
+        label: 'か行',
+        sub: 'ka ki ku ke ko',
+        chars: [
+          { hira: 'か', kata: 'カ', romaji: 'ka' },
+          { hira: 'き', kata: 'キ', romaji: 'ki' },
+          { hira: 'く', kata: 'ク', romaji: 'ku' },
+          { hira: 'け', kata: 'ケ', romaji: 'ke' },
+          { hira: 'こ', kata: 'コ', romaji: 'ko' },
+        ]
+      },
+      {
+        id: 's',
+        label: 'さ行',
+        sub: 'sa shi su se so',
+        chars: [
+          { hira: 'さ', kata: 'サ', romaji: 'sa' },
+          { hira: 'し', kata: 'シ', romaji: 'shi' },
+          { hira: 'す', kata: 'ス', romaji: 'su' },
+          { hira: 'せ', kata: 'セ', romaji: 'se' },
+          { hira: 'そ', kata: 'ソ', romaji: 'so' },
+        ]
+      },
+      {
+        id: 't',
+        label: 'た行',
+        sub: 'ta chi tsu te to',
+        chars: [
+          { hira: 'た', kata: 'タ', romaji: 'ta' },
+          { hira: 'ち', kata: 'チ', romaji: 'chi' },
+          { hira: 'つ', kata: 'ツ', romaji: 'tsu' },
+          { hira: 'て', kata: 'テ', romaji: 'te' },
+          { hira: 'と', kata: 'ト', romaji: 'to' },
+        ]
+      },
+      {
+        id: 'n',
+        label: 'な行',
+        sub: 'na ni nu ne no',
+        chars: [
+          { hira: 'な', kata: 'ナ', romaji: 'na' },
+          { hira: 'に', kata: 'ニ', romaji: 'ni' },
+          { hira: 'ぬ', kata: 'ヌ', romaji: 'nu' },
+          { hira: 'ね', kata: 'ネ', romaji: 'ne' },
+          { hira: 'の', kata: 'ノ', romaji: 'no' },
+        ]
+      },
+      {
+        id: 'h',
+        label: 'は行',
+        sub: 'ha hi fu he ho',
+        chars: [
+          { hira: 'は', kata: 'ハ', romaji: 'ha' },
+          { hira: 'ひ', kata: 'ヒ', romaji: 'hi' },
+          { hira: 'ふ', kata: 'フ', romaji: 'fu' },
+          { hira: 'へ', kata: 'ヘ', romaji: 'he' },
+          { hira: 'ほ', kata: 'ホ', romaji: 'ho' },
+        ]
+      },
+      {
+        id: 'm',
+        label: 'ま行',
+        sub: 'ma mi mu me mo',
+        chars: [
+          { hira: 'ま', kata: 'マ', romaji: 'ma' },
+          { hira: 'み', kata: 'ミ', romaji: 'mi' },
+          { hira: 'む', kata: 'ム', romaji: 'mu' },
+          { hira: 'め', kata: 'メ', romaji: 'me' },
+          { hira: 'も', kata: 'モ', romaji: 'mo' },
+        ]
+      },
+      {
+        id: 'y',
+        label: 'や行',
+        sub: 'ya yu yo',
+        chars: [
+          { hira: 'や', kata: 'ヤ', romaji: 'ya' },
+          { hira: 'ゆ', kata: 'ユ', romaji: 'yu' },
+          { hira: 'よ', kata: 'ヨ', romaji: 'yo' },
+        ]
+      },
+      {
+        id: 'r',
+        label: 'ら行',
+        sub: 'ra ri ru re ro',
+        chars: [
+          { hira: 'ら', kata: 'ラ', romaji: 'ra' },
+          { hira: 'り', kata: 'リ', romaji: 'ri' },
+          { hira: 'る', kata: 'ル', romaji: 'ru' },
+          { hira: 'れ', kata: 'レ', romaji: 're' },
+          { hira: 'ろ', kata: 'ロ', romaji: 'ro' },
+        ]
+      },
+      {
+        id: 'w',
+        label: 'わ・ん行',
+        sub: 'wa wo n',
+        chars: [
+          { hira: 'わ', kata: 'ワ', romaji: 'wa' },
+          { hira: 'を', kata: 'ヲ', romaji: 'wo' },
+          { hira: 'ん', kata: 'ン', romaji: 'n' },
+        ]
+      }
+    ];
+
+    const ALL_CHARS = GOJUON_ROWS.flatMap(r => r.chars.map(c => ({ ...c, rowId: r.id, rowLabel: r.label })));
+
+    const state = {
+      selectedRows: new Set(['a', 'k']),
+      script: 'hira',
+      optionMode: 'row',
+      order: 'shuffle',
+      autoNext: true,
+      speakOnAnswer: false,
+      mistakeOnly: false,
+
+      total: 0,
+      correct: 0,
+      wrong: 0,
+      streak: 0,
+      bestStreak: 0,
+      mistakes: new Map(),
+
+      deck: [],
+      deckIndex: 0,
+      currentQuestion: null,
+      answered: false,
+      autoNextTimer: null
+    };
+
+    const el = {
+      themeToggleBtn: document.getElementById('themeToggleBtn'),
+      themeIcon: document.getElementById('themeIcon'),
+      themeLabel: document.getElementById('themeLabel'),
+
+      statAccuracy: document.getElementById('statAccuracy'),
+      statBadge: document.getElementById('statBadge'),
+      accuracyBar: document.getElementById('accuracyBar'),
+      statCorrect: document.getElementById('statCorrect'),
+      statTotal: document.getElementById('statTotal'),
+      statWrong: document.getElementById('statWrong'),
+      statStreak: document.getElementById('statStreak'),
+      statBestStreak: document.getElementById('statBestStreak'),
+      statPoolSize: document.getElementById('statPoolSize'),
+      statScriptLabel: document.getElementById('statScriptLabel'),
+
+      currentRowTag: document.getElementById('currentRowTag'),
+      currentModeTag: document.getElementById('currentModeTag'),
+      roundProgress: document.getElementById('roundProgress'),
+      kanaDisplay: document.getElementById('kanaDisplay'),
+      feedbackArea: document.getElementById('feedbackArea'),
+      choicesContainer: document.getElementById('choicesContainer'),
+
+      speakBtn: document.getElementById('speakBtn'),
+      skipBtn: document.getElementById('skipBtn'),
+      nextBtn: document.getElementById('nextBtn'),
+      autoNextToggle: document.getElementById('autoNextToggle'),
+      speakOnAnswerToggle: document.getElementById('speakOnAnswerToggle'),
+      speechSupportHint: document.getElementById('speechSupportHint'),
+
+      setupPanel: document.getElementById('setupPanel'),
+      toggleSetupBtn: document.getElementById('toggleSetupBtn'),
+      resetSessionBtn: document.getElementById('resetSessionBtn'),
+      rowButtons: document.getElementById('rowButtons'),
+
+      mistakeCountBadge: document.getElementById('mistakeCountBadge'),
+      mistakeList: document.getElementById('mistakeList'),
+      practiceMistakesBtn: document.getElementById('practiceMistakesBtn'),
+      exitMistakesBtn: document.getElementById('exitMistakesBtn'),
+      copySummaryBtn: document.getElementById('copySummaryBtn'),
+      copyFeedback: document.getElementById('copyFeedback'),
+    };
+
+    // Theme toggle
+    function isCurrentlyDark() {
+      const explicit = document.documentElement.getAttribute('data-theme');
+      if (explicit === 'dark') return true;
+      if (explicit === 'light') return false;
+      return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    }
+
+    function syncThemeButton() {
+      const dark = isCurrentlyDark();
+      el.themeIcon.textContent = dark ? '☀️' : '🌙';
+      el.themeLabel.textContent = dark ? '淺色' : '深色';
+    }
+
+    el.themeToggleBtn.addEventListener('click', () => {
+      const next = isCurrentlyDark() ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('ilovejp-theme', next); } catch (e) {}
+      syncThemeButton();
+    });
+    syncThemeButton();
+
+    // Web Speech API
+    const hasSpeech = typeof window !== 'undefined' && 'speechSynthesis' in window;
+    let jaVoice = null;
+    let voicesChecked = false;
+    let speakTimer = null;
+
+    function refreshVoices() {
+      if (!hasSpeech) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      jaVoice = voices.find(v => v.lang && v.lang.toLowerCase() === 'ja-jp')
+        || voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ja'))
+        || null;
+      voicesChecked = true;
+      updateSpeechHint();
+    }
+
+    function updateSpeechHint(tempMessage) {
+      if (tempMessage) {
+        el.speechSupportHint.textContent = tempMessage;
+        return;
+      }
+      if (!hasSpeech) {
+        el.speechSupportHint.textContent = '此瀏覽器環境不支援語音朗讀';
+        return;
+      }
+      if (jaVoice) {
+        el.speechSupportHint.textContent = `已載入日文語音：${jaVoice.name}（快捷鍵 R 發音）`;
+      } else if (voicesChecked) {
+        el.speechSupportHint.textContent = '未偵測到日文語音（ja-JP），發音可能無聲';
+      } else {
+        el.speechSupportHint.textContent = '支援鍵盤 1–5 作答、Enter 下一題、R 發音';
+      }
+    }
+
+    if (!hasSpeech) {
+      el.speakBtn.disabled = true;
+      el.speakBtn.classList.add('opacity-40', 'cursor-not-allowed');
+      el.speakOnAnswerToggle.disabled = true;
+      updateSpeechHint();
+    } else {
+      refreshVoices();
+      if ('onvoiceschanged' in window.speechSynthesis) {
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+      updateSpeechHint();
+    }
+
+    function shuffle(arr) {
+      const a = arr.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function getActivePool() {
+      if (state.mistakeOnly && state.mistakes.size > 0) {
+        return Array.from(state.mistakes.values()).map(m => ({
+          hira: m.hira,
+          kata: m.kata,
+          romaji: m.romaji,
+          rowId: m.rowId,
+          rowLabel: m.rowLabel,
+          forcedDisplay: m.display,
+          scriptType: m.scriptType
+        }));
+      }
+      const items = [];
+      for (const row of GOJUON_ROWS) {
+        if (!state.selectedRows.has(row.id)) continue;
+        for (const c of row.chars) {
+          if (state.script === 'hira') {
+            items.push({ ...c, rowId: row.id, rowLabel: row.label, display: c.hira, scriptType: 'hira' });
+          } else if (state.script === 'kata') {
+            items.push({ ...c, rowId: row.id, rowLabel: row.label, display: c.kata, scriptType: 'kata' });
+          } else {
+            items.push({ ...c, rowId: row.id, rowLabel: row.label, display: c.hira, scriptType: 'hira' });
+            items.push({ ...c, rowId: row.id, rowLabel: row.label, display: c.kata, scriptType: 'kata' });
+          }
+        }
+      }
+      return items;
+    }
+
+    function rebuildDeck() {
+      const pool = getActivePool();
+      state.deck = shuffle(pool);
+      state.deckIndex = 0;
+    }
+
+    function pickNextQuestion() {
+      clearTimeout(state.autoNextTimer);
+      const pool = getActivePool();
+      if (pool.length === 0) return;
+
+      let item;
+      if (state.order === 'shuffle') {
+        if (state.deck.length === 0 || state.deckIndex >= state.deck.length) {
+          state.deck = shuffle(pool);
+          state.deckIndex = 0;
+          if (state.currentQuestion && state.deck.length > 1 &&
+              state.deck[0].display === state.currentQuestion.display) {
+            [state.deck[0], state.deck[1]] = [state.deck[1], state.deck[0]];
+          }
+        }
+        item = state.deck[state.deckIndex++];
+      } else {
+        let candidates = pool;
+        if (state.currentQuestion && pool.length > 1) {
+          candidates = pool.filter(x => (x.forcedDisplay || x.display) !== state.currentQuestion.display);
+        }
+        item = candidates[Math.floor(Math.random() * candidates.length)];
+      }
+
+      const display = item.forcedDisplay || item.display;
+      const options = buildOptions(item);
+
+      state.currentQuestion = { ...item, display, options };
+      state.answered = false;
+      renderQuestion();
+      updateStats();
+    }
+
+    function buildOptions(item) {
+      if (state.optionMode === 'row') {
+        const row = GOJUON_ROWS.find(r => r.id === item.rowId);
+        return row.chars.map(c => c.romaji);
+      }
+
+      const poolRomajis = Array.from(new Set(getActivePool().map(c => c.romaji)));
+      const fallbackRomajis = ALL_CHARS.map(c => c.romaji);
+      const source = poolRomajis.length >= 5 ? poolRomajis : fallbackRomajis;
+
+      const distractors = shuffle(source.filter(r => r !== item.romaji)).slice(0, 4);
+      return shuffle([item.romaji, ...distractors]);
+    }
+
+    function speakText(text) {
+      if (!hasSpeech) {
+        updateSpeechHint('此環境不支援語音朗讀（Web Speech API 不可用）');
+        return;
+      }
+      try {
+        clearTimeout(speakTimer);
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        if (!jaVoice) refreshVoices();
+
+        const runSpeak = () => {
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'ja-JP';
+          utter.rate = 0.85;
+          if (jaVoice) utter.voice = jaVoice;
+
+          const labelSpan = el.speakBtn.querySelector('span:last-child');
+          const origLabel = labelSpan ? labelSpan.textContent : '發音';
+          let started = false;
+
+          utter.onstart = () => {
+            started = true;
+            if (labelSpan) labelSpan.textContent = '播放中…';
+          };
+          utter.onend = () => {
+            if (labelSpan) labelSpan.textContent = origLabel;
+          };
+          utter.onerror = (evt) => {
+            if (labelSpan) labelSpan.textContent = origLabel;
+            const reason = evt && evt.error ? evt.error : '未知錯誤';
+            updateSpeechHint(`發音失敗（${reason}）：請確認瀏覽器已安裝日文語音`);
+          };
+
+          window.speechSynthesis.speak(utter);
+
+          setTimeout(() => {
+            if (!started && !jaVoice) {
+              if (labelSpan) labelSpan.textContent = origLabel;
+              updateSpeechHint('未偵測到日文語音（ja-JP），建議使用 Edge 或安裝 Windows 日文語音套件');
+            }
+          }, 800);
+        };
+
+        speakTimer = setTimeout(runSpeak, 40);
+      } catch (e) {
+        updateSpeechHint(`發音錯誤：${e.message || e}`);
+      }
+    }
+
+    function renderQuestion() {
+      const q = state.currentQuestion;
+      if (!q) return;
+
+      el.kanaDisplay.textContent = q.display;
+      el.currentRowTag.textContent = state.mistakeOnly
+        ? `錯題重練 · ${q.rowLabel}`
+        : q.rowLabel;
+      el.currentModeTag.textContent = state.optionMode === 'row' ? '同行選項' : '隨機混排';
+
+      if (state.order === 'shuffle' && state.deck.length > 0) {
+        el.roundProgress.textContent = `· 本輪 ${Math.min(state.deckIndex, state.deck.length)} / ${state.deck.length}`;
+      } else {
+        el.roundProgress.textContent = '';
+      }
+
+      el.feedbackArea.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">點選下方對應的羅馬拼音（可用鍵盤 1–${q.options.length}）</span>`;
+      el.nextBtn.disabled = true;
+
+      el.choicesContainer.className = q.options.length === 3
+        ? 'grid grid-cols-3 gap-2.5 sm:gap-3 max-w-md mx-auto w-full'
+        : 'grid grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3';
+
+      el.choicesContainer.innerHTML = '';
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.romaji = opt;
+        btn.className = 'choice-btn relative flex flex-col items-center justify-center py-4 px-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] hover:border-[var(--primary)] transition cursor-pointer select-none';
+        btn.innerHTML = `
+          <span class="absolute top-1.5 left-2 text-xs text-[var(--muted-foreground)] tabular-nums">${idx + 1}</span>
+          <span class="text-lg sm:text-xl font-semibold tracking-wide font-mono">${opt}</span>
+        `;
+        btn.addEventListener('click', () => handleAnswer(opt, btn));
+        el.choicesContainer.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(selectedRomaji, clickedBtn) {
+      if (state.answered || !state.currentQuestion) return;
+      state.answered = true;
+
+      const q = state.currentQuestion;
+      const isCorrect = selectedRomaji === q.romaji;
+
+      state.total += 1;
+      if (isCorrect) {
+        state.correct += 1;
+        state.streak += 1;
+        if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+
+        const mKey = `${q.romaji}|${q.scriptType}`;
+        if (state.mistakeOnly && state.mistakes.has(mKey)) {
+          state.mistakes.delete(mKey);
+          renderMistakes();
+        }
+      } else {
+        state.wrong += 1;
+        state.streak = 0;
+
+        const mKey = `${q.romaji}|${q.scriptType}`;
+        const existing = state.mistakes.get(mKey);
+        if (existing) {
+          existing.count += 1;
+        } else {
+          state.mistakes.set(mKey, {
+            hira: q.hira,
+            kata: q.kata,
+            display: q.display,
+            romaji: q.romaji,
+            rowId: q.rowId,
+            rowLabel: q.rowLabel,
+            scriptType: q.scriptType,
+            count: 1
+          });
+        }
+        renderMistakes();
+      }
+
+      const allBtns = el.choicesContainer.querySelectorAll('.choice-btn');
+      allBtns.forEach(btn => {
+        btn.disabled = true;
+        btn.classList.remove('hover:bg-[var(--secondary)]', 'hover:border-[var(--primary)]', 'cursor-pointer');
+        btn.classList.add('cursor-default');
+
+        const r = btn.dataset.romaji;
+        if (r === q.romaji) {
+          btn.classList.remove('bg-[var(--background)]', 'border-[var(--border)]');
+          btn.style.backgroundColor = 'var(--success)';
+          btn.style.borderColor = 'var(--success)';
+          btn.style.color = '#ffffff';
+        } else if (btn === clickedBtn && !isCorrect) {
+          btn.classList.remove('bg-[var(--background)]', 'border-[var(--border)]');
+          btn.style.backgroundColor = 'var(--error)';
+          btn.style.borderColor = 'var(--error)';
+          btn.style.color = '#ffffff';
+        } else {
+          btn.classList.add('opacity-45');
+        }
+      });
+
+      if (isCorrect) {
+        el.feedbackArea.innerHTML = `<span style="color: var(--success);" class="font-semibold">✅ 正確！ ${q.display} = <span class="font-mono">${q.romaji}</span></span>`;
+      } else {
+        el.feedbackArea.innerHTML = `<span style="color: var(--error);" class="font-semibold">❌ 答錯了，${q.display} 是 <span class="font-mono underline underline-offset-2">${q.romaji}</span></span>`;
+      }
+
+      if (state.speakOnAnswer && hasSpeech) {
+        speakText(q.hira);
+      }
+
+      el.nextBtn.disabled = false;
+      updateStats();
+
+      if (state.mistakeOnly && state.mistakes.size === 0) {
+        state.mistakeOnly = false;
+        el.exitMistakesBtn.classList.add('hidden');
+        el.feedbackArea.innerHTML = `<span style="color: var(--success);" class="font-semibold">🎉 錯題全部複習完成！即將返回一般字集。</span>`;
+        rebuildDeck();
+      }
+
+      if (isCorrect && state.autoNext) {
+        clearTimeout(state.autoNextTimer);
+        state.autoNextTimer = setTimeout(() => {
+          pickNextQuestion();
+        }, 650);
+      }
+    }
+
+    function updateStats() {
+      const pct = state.total > 0 ? Math.round((state.correct / state.total) * 100) : null;
+      el.statAccuracy.textContent = pct !== null ? `${pct}%` : '--%';
+      el.accuracyBar.style.width = pct !== null ? `${pct}%` : '0%';
+
+      if (pct === null) {
+        el.statBadge.textContent = '待作答';
+        el.statBadge.style.color = 'var(--muted-foreground)';
+        el.statBadge.style.backgroundColor = 'var(--secondary)';
+        el.accuracyBar.style.backgroundColor = 'var(--primary)';
+      } else if (pct >= 80) {
+        el.statBadge.textContent = '達標';
+        el.statBadge.style.color = 'var(--success)';
+        el.statBadge.style.backgroundColor = 'var(--secondary)';
+        el.accuracyBar.style.backgroundColor = 'var(--success)';
+      } else {
+        el.statBadge.textContent = '未達 80%';
+        el.statBadge.style.color = 'var(--warning)';
+        el.statBadge.style.backgroundColor = 'var(--secondary)';
+        el.accuracyBar.style.backgroundColor = 'var(--warning)';
+      }
+
+      el.statCorrect.textContent = state.correct;
+      el.statTotal.textContent = state.total;
+      el.statWrong.textContent = state.wrong;
+      el.statStreak.textContent = state.streak;
+      el.statBestStreak.textContent = state.bestStreak;
+
+      const pool = getActivePool();
+      el.statPoolSize.textContent = pool.length;
+      const scriptNames = { hira: '平假名', kata: '片假名', both: '平＋片混合' };
+      el.statScriptLabel.textContent = state.mistakeOnly ? '錯題重練模式' : scriptNames[state.script];
+    }
+
+    function renderMistakes() {
+      const count = state.mistakes.size;
+      el.mistakeCountBadge.textContent = `${count} 字`;
+      el.practiceMistakesBtn.disabled = count === 0;
+
+      if (count === 0) {
+        el.mistakeList.innerHTML = '目前沒有答錯的字。答錯的字會自動收集到這裡，方便一鍵重練。';
+        return;
+      }
+
+      const items = Array.from(state.mistakes.values()).sort((a, b) => b.count - a.count);
+      el.mistakeList.innerHTML = '';
+      const wrap = document.createElement('div');
+      wrap.className = 'flex flex-wrap gap-2';
+      items.forEach(m => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.title = '點一下聽發音';
+        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs cursor-pointer transition';
+        chip.innerHTML = `
+          <span class="text-base font-bold text-[var(--foreground)]">${m.display}</span>
+          <span class="font-mono text-[var(--muted-foreground)]">${m.romaji}</span>
+          <span class="text-[var(--error)] font-medium tabular-nums">×${m.count}</span>
+        `;
+        chip.addEventListener('click', () => speakText(m.hira));
+        wrap.appendChild(chip);
+      });
+      el.mistakeList.appendChild(wrap);
+    }
+
+    function renderSetupControls() {
+      el.rowButtons.innerHTML = '';
+      GOJUON_ROWS.forEach(row => {
+        const active = state.selectedRows.has(row.id);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = [
+          'flex flex-col items-start px-3 py-2 rounded-xl border text-left transition cursor-pointer',
+          active
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+        ].join(' ');
+        btn.innerHTML = `
+          <span class="text-sm font-semibold">${row.label}</span>
+          <span class="text-xs font-mono ${active ? 'opacity-85' : 'text-[var(--muted-foreground)]'}">${row.sub}</span>
+        `;
+        btn.addEventListener('click', () => {
+          if (state.selectedRows.has(row.id)) {
+            if (state.selectedRows.size === 1) return;
+            state.selectedRows.delete(row.id);
+          } else {
+            state.selectedRows.add(row.id);
+          }
+          state.mistakeOnly = false;
+          el.exitMistakesBtn.classList.add('hidden');
+          renderSetupControls();
+          rebuildDeck();
+          pickNextQuestion();
+        });
+        el.rowButtons.appendChild(btn);
+      });
+
+      document.querySelectorAll('.script-btn').forEach(btn => {
+        const active = btn.dataset.script === state.script;
+        btn.className = 'script-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer ' +
+          (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
+      });
+
+      document.querySelectorAll('.optmode-btn').forEach(btn => {
+        const active = btn.dataset.optmode === state.optionMode;
+        btn.className = 'optmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer ' +
+          (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
+      });
+
+      document.querySelectorAll('.order-btn').forEach(btn => {
+        const active = btn.dataset.order === state.order;
+        btn.className = 'order-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer ' +
+          (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
+      });
+    }
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.preset;
+        if (p === 'ak') state.selectedRows = new Set(['a', 'k']);
+        else if (p === 'w1') state.selectedRows = new Set(['a', 'k', 's', 't', 'n']);
+        else if (p === 'all') state.selectedRows = new Set(GOJUON_ROWS.map(r => r.id));
+        else if (p === 'clear') state.selectedRows = new Set(['a']);
+        state.mistakeOnly = false;
+        el.exitMistakesBtn.classList.add('hidden');
+        renderSetupControls();
+        rebuildDeck();
+        pickNextQuestion();
+      });
+    });
+
+    document.querySelectorAll('.script-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.script = btn.dataset.script;
+        state.mistakeOnly = false;
+        el.exitMistakesBtn.classList.add('hidden');
+        renderSetupControls();
+        rebuildDeck();
+        pickNextQuestion();
+      });
+    });
+
+    document.querySelectorAll('.optmode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.optionMode = btn.dataset.optmode;
+        renderSetupControls();
+        if (state.currentQuestion && !state.answered) {
+          state.currentQuestion.options = buildOptions(state.currentQuestion);
+          renderQuestion();
+        } else {
+          pickNextQuestion();
+        }
+      });
+    });
+
+    document.querySelectorAll('.order-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.order = btn.dataset.order;
+        renderSetupControls();
+        rebuildDeck();
+        pickNextQuestion();
+      });
+    });
+
+    el.autoNextToggle.addEventListener('change', () => {
+      state.autoNext = el.autoNextToggle.checked;
+    });
+
+    el.speakOnAnswerToggle.addEventListener('change', () => {
+      state.speakOnAnswer = el.speakOnAnswerToggle.checked;
+    });
+
+    el.speakBtn.addEventListener('click', () => {
+      if (state.currentQuestion) speakText(state.currentQuestion.hira);
+    });
+
+    el.skipBtn.addEventListener('click', () => pickNextQuestion());
+    el.nextBtn.addEventListener('click', () => pickNextQuestion());
+
+    el.toggleSetupBtn.addEventListener('click', () => {
+      el.setupPanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    el.resetSessionBtn.addEventListener('click', () => {
+      clearTimeout(state.autoNextTimer);
+      state.total = 0;
+      state.correct = 0;
+      state.wrong = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.mistakes.clear();
+      state.mistakeOnly = false;
+      el.exitMistakesBtn.classList.add('hidden');
+      renderMistakes();
+      rebuildDeck();
+      pickNextQuestion();
+    });
+
+    el.practiceMistakesBtn.addEventListener('click', () => {
+      if (state.mistakes.size === 0) return;
+      state.mistakeOnly = true;
+      el.exitMistakesBtn.classList.remove('hidden');
+      rebuildDeck();
+      pickNextQuestion();
+    });
+
+    el.exitMistakesBtn.addEventListener('click', () => {
+      state.mistakeOnly = false;
+      el.exitMistakesBtn.classList.add('hidden');
+      rebuildDeck();
+      pickNextQuestion();
+    });
+
+    el.copySummaryBtn.addEventListener('click', async () => {
+      const selectedLabels = GOJUON_ROWS.filter(r => state.selectedRows.has(r.id)).map(r => r.label).join('、');
+      const scriptNames = { hira: '平假名', kata: '片假名', both: '平＋片假名' };
+      const pct = state.total > 0 ? Math.round((state.correct / state.total) * 100) : 0;
+      const status = state.total === 0 ? '未作答' : (pct >= 80 ? '達標' : '待加強');
+      const mistakeText = state.mistakes.size > 0
+        ? `；錯題：${Array.from(state.mistakes.values()).map(m => `${m.display}(${m.romaji})`).join('、')}`
+        : '';
+      const line = `- **日文**：${scriptNames[state.script]}認讀（${selectedLabels}），${state.correct} / ${state.total}（${pct}%，${status}）${mistakeText}`;
+
+      try {
+        await navigator.clipboard.writeText(line);
+        el.copyFeedback.textContent = '已複製到剪貼簿，可直接貼進今天的日記！';
+      } catch (err) {
+        el.copyFeedback.textContent = line;
+      }
+      setTimeout(() => { el.copyFeedback.textContent = ''; }, 4000);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (!state.currentQuestion) return;
+
+      if (e.key === 'r' || e.key === 'R') {
+        speakText(state.currentQuestion.hira);
+        return;
+      }
+
+      if (state.answered && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        pickNextQuestion();
+        return;
+      }
+
+      if (!state.answered && /^[1-5]$/.test(e.key)) {
+        const idx = parseInt(e.key, 10) - 1;
+        const buttons = el.choicesContainer.querySelectorAll('.choice-btn');
+        if (buttons[idx]) buttons[idx].click();
+      }
+    });
+
+    renderSetupControls();
+    renderMistakes();
+    rebuildDeck();
+    pickNextQuestion();
+  </script>
+</body>
+</html>
