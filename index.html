@@ -260,7 +260,7 @@
       <!-- Sound setting -->
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[var(--muted-foreground)]">
         <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-          <input id="speakOnAnswerToggle" type="checkbox" class="accent-[var(--primary)]" />
+          <input id="speakOnAnswerToggle" type="checkbox" checked class="accent-[var(--primary)]" />
           作答後自動唸出正確發音
         </label>
         <span id="speechSupportHint"></span>
@@ -429,7 +429,7 @@
       optionMode: 'row',
       order: 'shuffle',
       autoNext: true,
-      speakOnAnswer: false,
+      speakOnAnswer: true,
       mistakeOnly: false,
 
       total: 0,
