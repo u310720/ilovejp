@@ -170,6 +170,11 @@
             <span aria-hidden="true">🔊</span>
             <span>發音</span>
           </button>
+          <button id="addMistakeBtn" type="button"
+            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer"
+            title="將當前題目手動加入錯題與紀錄">
+            <span>＋ 加入錯題</span>
+          </button>
           <button id="skipBtn" type="button"
             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
             換一題
@@ -208,10 +213,10 @@
       </div>
     </main>
 
-    <!-- Setup Panel (Selectable Character Sets & Options) -->
-    <section id="setupPanel" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-5">
+    <!-- Character Set Panel -->
+    <section id="setupPanel" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-bold">字集與練習模式</h2>
+        <h2 class="text-sm font-bold">字集</h2>
         <div class="flex flex-wrap items-center gap-1.5">
           <button type="button" data-preset="ak"
             class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
@@ -234,14 +239,19 @@
 
       <!-- Row Selector -->
       <div>
-        <div class="text-xs text-[var(--muted-foreground)] mb-2">點選要練習的行（可複選）</div>
+        <div class="text-xs text-[var(--muted-foreground)] mb-2">點選要練習的字組（可複選）</div>
         <div id="rowButtons" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
           <!-- Populated by JS -->
         </div>
       </div>
+    </section>
+
+    <!-- Practice Mode Panel -->
+    <section id="modePanel" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+      <h2 class="text-sm font-bold">練習模式</h2>
 
       <!-- Script & Option Mode & Order -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-[var(--card-border)]">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
           <div class="text-xs text-[var(--muted-foreground)] mb-2">題型方向</div>
           <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
@@ -277,7 +287,7 @@
       </div>
 
       <!-- Sound setting -->
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[var(--muted-foreground)]">
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)]">
         <label class="inline-flex items-center gap-2 cursor-pointer select-none">
           <input id="speakOnAnswerToggle" type="checkbox" checked class="accent-[var(--primary)]" />
           作答後自動唸出正確發音
@@ -490,6 +500,7 @@
       choicesContainer: document.getElementById('choicesContainer'),
 
       speakBtn: document.getElementById('speakBtn'),
+      addMistakeBtn: document.getElementById('addMistakeBtn'),
       skipBtn: document.getElementById('skipBtn'),
       nextBtn: document.getElementById('nextBtn'),
       autoNextToggle: document.getElementById('autoNextToggle'),
@@ -764,6 +775,7 @@
         : `點選下方對應的羅馬拼音（可用鍵盤 1–${q.options.length}）`;
       el.feedbackArea.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">${promptHint}</span>`;
       el.nextBtn.disabled = true;
+      updateAddMistakeBtn();
 
       el.choicesContainer.className = q.options.length === 3
         ? 'grid grid-cols-3 gap-2.5 sm:gap-3 max-w-md mx-auto w-full'
@@ -938,10 +950,62 @@
       el.mistakeList.appendChild(wrap);
     }
 
+    function updateAddMistakeBtn(justAdded = false) {
+      if (!el.addMistakeBtn || !state.currentQuestion) return;
+      const q = state.currentQuestion;
+      const mKey = `${q.romaji}|${q.scriptType}`;
+      const inList = state.mistakes.has(mKey);
+      const labelSpan = el.addMistakeBtn.querySelector('span');
+      if (justAdded) {
+        if (labelSpan) labelSpan.textContent = '✓ 已加入錯題';
+        el.addMistakeBtn.style.borderColor = 'var(--success)';
+        el.addMistakeBtn.style.color = 'var(--success)';
+      } else if (inList) {
+        if (labelSpan) labelSpan.textContent = '已在錯題（再 +1）';
+        el.addMistakeBtn.style.borderColor = '';
+        el.addMistakeBtn.style.color = '';
+      } else {
+        if (labelSpan) labelSpan.textContent = '＋ 加入錯題';
+        el.addMistakeBtn.style.borderColor = '';
+        el.addMistakeBtn.style.color = '';
+      }
+    }
+
+    function addCurrentToMistakes() {
+      const q = state.currentQuestion;
+      if (!q) return;
+      const mKey = `${q.romaji}|${q.scriptType}`;
+      const existing = state.mistakes.get(mKey);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        state.mistakes.set(mKey, {
+          hira: q.hira,
+          kata: q.kata,
+          display: q.display,
+          romaji: q.romaji,
+          rowId: q.rowId,
+          rowLabel: q.rowLabel,
+          scriptType: q.scriptType,
+          count: 1
+        });
+      }
+      renderMistakes();
+      updateAddMistakeBtn(true);
+      setTimeout(() => {
+        if (state.currentQuestion && state.currentQuestion.romaji === q.romaji && state.currentQuestion.scriptType === q.scriptType) {
+          updateAddMistakeBtn(false);
+        }
+      }, 900);
+    }
+
     function renderSetupControls() {
       el.rowButtons.innerHTML = '';
       GOJUON_ROWS.forEach(row => {
         const active = state.selectedRows.has(row.id);
+        const charsText = state.script === 'kata'
+          ? row.chars.map(c => c.kata).join('')
+          : row.chars.map(c => c.hira).join('');
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = [
@@ -951,7 +1015,7 @@
             : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
         ].join(' ');
         btn.innerHTML = `
-          <span class="text-sm font-semibold">${row.label}</span>
+          <span class="text-sm font-semibold tracking-wider">${charsText}</span>
           <span class="text-xs font-mono ${active ? 'opacity-85' : 'text-[var(--muted-foreground)]'}">${row.sub}</span>
         `;
         btn.addEventListener('click', () => {
@@ -1066,6 +1130,10 @@
 
     el.speakBtn.addEventListener('click', () => {
       if (state.currentQuestion) speakText(state.currentQuestion.hira);
+    });
+
+    el.addMistakeBtn.addEventListener('click', () => {
+      addCurrentToMistakes();
     });
 
     el.skipBtn.addEventListener('click', () => pickNextQuestion());
