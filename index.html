@@ -60,6 +60,17 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
     }
+
+    .choice-btn {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      .choice-btn:not(:disabled):hover {
+        background-color: var(--secondary);
+        border-color: var(--primary);
+      }
+    }
   </style>
   <script>
     (function () {
@@ -80,7 +91,7 @@
       <div>
         <h1 class="text-xl sm:text-2xl font-bold tracking-tight">日文五十音認讀練習</h1>
         <p class="text-sm text-[var(--muted-foreground)] mt-1">
-          選擇字集後，直接點選對應的羅馬拼音作答。目標正確率 <span class="font-semibold text-[var(--foreground)]">80% 以上</span>。
+          選擇字集後，可切換「看字選音標」或「看音標選字」。目標正確率 <span class="font-semibold text-[var(--foreground)]">80% 以上</span>。
         </p>
       </div>
       <div class="flex items-center gap-2">
@@ -230,7 +241,15 @@
       </div>
 
       <!-- Script & Option Mode & Order -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3 border-t border-[var(--card-border)]">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-3 border-t border-[var(--card-border)]">
+        <div>
+          <div class="text-xs text-[var(--muted-foreground)] mb-2">題型方向</div>
+          <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
+            <button type="button" data-quizmode="kana2romaji" class="quizmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">看字選音標</button>
+            <button type="button" data-quizmode="romaji2kana" class="quizmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">看音標選字</button>
+          </div>
+        </div>
+
         <div>
           <div class="text-xs text-[var(--muted-foreground)] mb-2">字體</div>
           <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
@@ -243,7 +262,7 @@
         <div>
           <div class="text-xs text-[var(--muted-foreground)] mb-2">選項方式</div>
           <div class="flex rounded-lg bg-[var(--background)] border border-[var(--border)] p-0.5 text-xs">
-            <button type="button" data-optmode="row" class="optmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">同行（ka/ki/ku…）</button>
+            <button type="button" data-optmode="row" class="optmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">同行</button>
             <button type="button" data-optmode="mixed" class="optmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer">隨機混排</button>
           </div>
         </div>
@@ -425,6 +444,7 @@
 
     const state = {
       selectedRows: new Set(['a', 'k']),
+      quizMode: 'kana2romaji', // 'kana2romaji' | 'romaji2kana'
       script: 'hira',
       optionMode: 'row',
       order: 'shuffle',
@@ -604,6 +624,9 @@
 
     function pickNextQuestion() {
       clearTimeout(state.autoNextTimer);
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
       const pool = getActivePool();
       if (pool.length === 0) return;
 
@@ -636,17 +659,30 @@
     }
 
     function buildOptions(item) {
+      const targetScript = item.scriptType || 'hira';
+      const isRomajiPrompt = state.quizMode === 'romaji2kana';
+
+      const toOption = (c) => ({
+        romaji: c.romaji,
+        label: isRomajiPrompt ? (targetScript === 'kata' ? c.kata : c.hira) : c.romaji,
+        isKana: isRomajiPrompt
+      });
+
       if (state.optionMode === 'row') {
         const row = GOJUON_ROWS.find(r => r.id === item.rowId);
-        return row.chars.map(c => c.romaji);
+        return row.chars.map(toOption);
       }
 
-      const poolRomajis = Array.from(new Set(getActivePool().map(c => c.romaji)));
-      const fallbackRomajis = ALL_CHARS.map(c => c.romaji);
-      const source = poolRomajis.length >= 5 ? poolRomajis : fallbackRomajis;
+      const activeChars = getActivePool();
+      const uniqueMap = new Map();
+      activeChars.forEach(c => {
+        if (!uniqueMap.has(c.romaji)) uniqueMap.set(c.romaji, c);
+      });
+      const sourceChars = uniqueMap.size >= 5 ? Array.from(uniqueMap.values()) : ALL_CHARS;
 
-      const distractors = shuffle(source.filter(r => r !== item.romaji)).slice(0, 4);
-      return shuffle([item.romaji, ...distractors]);
+      const distractors = shuffle(sourceChars.filter(c => c.romaji !== item.romaji)).slice(0, 4);
+      const targetChar = ALL_CHARS.find(c => c.romaji === item.romaji) || item;
+      return shuffle([targetChar, ...distractors]).map(toOption);
     }
 
     function speakText(text) {
@@ -704,11 +740,18 @@
       const q = state.currentQuestion;
       if (!q) return;
 
-      el.kanaDisplay.textContent = q.display;
+      const isRomajiPrompt = state.quizMode === 'romaji2kana';
+      el.kanaDisplay.textContent = isRomajiPrompt ? q.romaji : q.display;
+      el.kanaDisplay.className = isRomajiPrompt
+        ? 'text-6xl sm:text-7xl font-bold font-mono leading-none tracking-wide text-[var(--foreground)] transition-transform duration-150'
+        : 'text-7xl sm:text-8xl font-bold leading-none tracking-normal text-[var(--foreground)] transition-transform duration-150';
+
       el.currentRowTag.textContent = state.mistakeOnly
         ? `錯題重練 · ${q.rowLabel}`
         : q.rowLabel;
-      el.currentModeTag.textContent = state.optionMode === 'row' ? '同行選項' : '隨機混排';
+      const dirLabel = isRomajiPrompt ? '看音標選字' : '看字選音標';
+      const optLabel = state.optionMode === 'row' ? '同行選項' : '隨機混排';
+      el.currentModeTag.textContent = `${dirLabel} · ${optLabel}`;
 
       if (state.order === 'shuffle' && state.deck.length > 0) {
         el.roundProgress.textContent = `· 本輪 ${Math.min(state.deckIndex, state.deck.length)} / ${state.deck.length}`;
@@ -716,7 +759,10 @@
         el.roundProgress.textContent = '';
       }
 
-      el.feedbackArea.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">點選下方對應的羅馬拼音（可用鍵盤 1–${q.options.length}）</span>`;
+      const promptHint = isRomajiPrompt
+        ? `點選下方對應的日文字（可用鍵盤 1–${q.options.length}）`
+        : `點選下方對應的羅馬拼音（可用鍵盤 1–${q.options.length}）`;
+      el.feedbackArea.innerHTML = `<span class="text-xs text-[var(--muted-foreground)]">${promptHint}</span>`;
       el.nextBtn.disabled = true;
 
       el.choicesContainer.className = q.options.length === 3
@@ -727,13 +773,16 @@
       q.options.forEach((opt, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.dataset.romaji = opt;
-        btn.className = 'choice-btn relative flex flex-col items-center justify-center py-4 px-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] hover:border-[var(--primary)] transition cursor-pointer select-none';
+        btn.dataset.romaji = opt.romaji;
+        btn.className = 'choice-btn relative flex flex-col items-center justify-center py-4 px-2 rounded-xl border border-[var(--border)] bg-[var(--background)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] transition cursor-pointer select-none';
+        const labelClass = opt.isKana
+          ? 'text-2xl sm:text-3xl font-bold leading-none'
+          : 'text-lg sm:text-xl font-semibold tracking-wide font-mono';
         btn.innerHTML = `
           <span class="absolute top-1.5 left-2 text-xs text-[var(--muted-foreground)] tabular-nums">${idx + 1}</span>
-          <span class="text-lg sm:text-xl font-semibold tracking-wide font-mono">${opt}</span>
+          <span class="${labelClass}">${opt.label}</span>
         `;
-        btn.addEventListener('click', () => handleAnswer(opt, btn));
+        btn.addEventListener('click', () => handleAnswer(opt.romaji, btn));
         el.choicesContainer.appendChild(btn);
       });
     }
@@ -741,21 +790,17 @@
     function handleAnswer(selectedRomaji, clickedBtn) {
       if (state.answered || !state.currentQuestion) return;
       state.answered = true;
+      if (clickedBtn && typeof clickedBtn.blur === 'function') clickedBtn.blur();
 
       const q = state.currentQuestion;
       const isCorrect = selectedRomaji === q.romaji;
+      const isRomajiPrompt = state.quizMode === 'romaji2kana';
 
       state.total += 1;
       if (isCorrect) {
         state.correct += 1;
         state.streak += 1;
         if (state.streak > state.bestStreak) state.bestStreak = state.streak;
-
-        const mKey = `${q.romaji}|${q.scriptType}`;
-        if (state.mistakeOnly && state.mistakes.has(mKey)) {
-          state.mistakes.delete(mKey);
-          renderMistakes();
-        }
       } else {
         state.wrong += 1;
         state.streak = 0;
@@ -782,7 +827,7 @@
       const allBtns = el.choicesContainer.querySelectorAll('.choice-btn');
       allBtns.forEach(btn => {
         btn.disabled = true;
-        btn.classList.remove('hover:bg-[var(--secondary)]', 'hover:border-[var(--primary)]', 'cursor-pointer');
+        btn.classList.remove('cursor-pointer');
         btn.classList.add('cursor-default');
 
         const r = btn.dataset.romaji;
@@ -801,10 +846,17 @@
         }
       });
 
+      const pairText = isRomajiPrompt
+        ? `<span class="font-mono">${q.romaji}</span> = ${q.display}`
+        : `${q.display} = <span class="font-mono">${q.romaji}</span>`;
+      const wrongText = isRomajiPrompt
+        ? `<span class="font-mono">${q.romaji}</span> 是 <span class="underline underline-offset-2">${q.display}</span>`
+        : `${q.display} 是 <span class="font-mono underline underline-offset-2">${q.romaji}</span>`;
+
       if (isCorrect) {
-        el.feedbackArea.innerHTML = `<span style="color: var(--success);" class="font-semibold">✅ 正確！ ${q.display} = <span class="font-mono">${q.romaji}</span></span>`;
+        el.feedbackArea.innerHTML = `<span style="color: var(--success);" class="font-semibold">✅ 正確！ ${pairText}</span>`;
       } else {
-        el.feedbackArea.innerHTML = `<span style="color: var(--error);" class="font-semibold">❌ 答錯了，${q.display} 是 <span class="font-mono underline underline-offset-2">${q.romaji}</span></span>`;
+        el.feedbackArea.innerHTML = `<span style="color: var(--error);" class="font-semibold">❌ 答錯了，${wrongText}</span>`;
       }
 
       if (state.speakOnAnswer && hasSpeech) {
@@ -813,13 +865,6 @@
 
       el.nextBtn.disabled = false;
       updateStats();
-
-      if (state.mistakeOnly && state.mistakes.size === 0) {
-        state.mistakeOnly = false;
-        el.exitMistakesBtn.classList.add('hidden');
-        el.feedbackArea.innerHTML = `<span style="color: var(--success);" class="font-semibold">🎉 錯題全部複習完成！即將返回一般字集。</span>`;
-        rebuildDeck();
-      }
 
       if (isCorrect && state.autoNext) {
         clearTimeout(state.autoNextTimer);
@@ -925,6 +970,12 @@
         el.rowButtons.appendChild(btn);
       });
 
+      document.querySelectorAll('.quizmode-btn').forEach(btn => {
+        const active = btn.dataset.quizmode === state.quizMode;
+        btn.className = 'quizmode-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer ' +
+          (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
+      });
+
       document.querySelectorAll('.script-btn').forEach(btn => {
         const active = btn.dataset.script === state.script;
         btn.className = 'script-btn flex-1 py-1.5 rounded-md font-medium transition cursor-pointer ' +
@@ -956,6 +1007,19 @@
         renderSetupControls();
         rebuildDeck();
         pickNextQuestion();
+      });
+    });
+
+    document.querySelectorAll('.quizmode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.quizMode = btn.dataset.quizmode;
+        renderSetupControls();
+        if (state.currentQuestion && !state.answered) {
+          state.currentQuestion.options = buildOptions(state.currentQuestion);
+          renderQuestion();
+        } else {
+          pickNextQuestion();
+        }
       });
     });
 
@@ -1049,7 +1113,8 @@
       const mistakeText = state.mistakes.size > 0
         ? `；錯題：${Array.from(state.mistakes.values()).map(m => `${m.display}(${m.romaji})`).join('、')}`
         : '';
-      const line = `- **日文**：${scriptNames[state.script]}認讀（${selectedLabels}），${state.correct} / ${state.total}（${pct}%，${status}）${mistakeText}`;
+      const dirLabel = state.quizMode === 'romaji2kana' ? '看音標選字' : '看字選音標';
+      const line = `- **日文**：${scriptNames[state.script]}${dirLabel}（${selectedLabels}），${state.correct} / ${state.total}（${pct}%，${status}）${mistakeText}`;
 
       try {
         await navigator.clipboard.writeText(line);
