@@ -215,27 +215,7 @@
 
     <!-- Character Set Panel -->
     <section id="setupPanel" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-sm font-bold">字集</h2>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button type="button" data-preset="ak"
-            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
-            あ＋か行
-          </button>
-          <button type="button" data-preset="w1"
-            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
-            W1：あ～な（25字）
-          </button>
-          <button type="button" data-preset="all"
-            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] transition cursor-pointer">
-            全選（46字）
-          </button>
-          <button type="button" data-preset="clear"
-            class="preset-btn px-2.5 py-1 rounded-md text-xs border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition cursor-pointer">
-            只留あ行
-          </button>
-        </div>
-      </div>
+      <h2 class="text-sm font-bold">字集</h2>
 
       <!-- Row Selector -->
       <div>
@@ -933,18 +913,53 @@
       const items = Array.from(state.mistakes.values()).sort((a, b) => b.count - a.count);
       el.mistakeList.innerHTML = '';
       const wrap = document.createElement('div');
-      wrap.className = 'flex flex-wrap gap-2';
+      wrap.className = 'flex flex-wrap gap-2.5 pt-1';
       items.forEach(m => {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.title = '點一下聽發音';
-        chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs cursor-pointer transition';
-        chip.innerHTML = `
+        const mKey = `${m.romaji}|${m.scriptType}`;
+        const chip = document.createElement('div');
+        chip.className = 'relative inline-flex items-center';
+
+        const playBtn = document.createElement('button');
+        playBtn.type = 'button';
+        playBtn.title = '點一下聽發音';
+        playBtn.className = 'inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--secondary)] text-xs cursor-pointer transition';
+        playBtn.innerHTML = `
           <span class="text-base font-bold text-[var(--foreground)]">${m.display}</span>
           <span class="font-mono text-[var(--muted-foreground)]">${m.romaji}</span>
           <span class="text-[var(--error)] font-medium tabular-nums">×${m.count}</span>
         `;
-        chip.addEventListener('click', () => speakText(m.hira));
+        playBtn.addEventListener('click', () => speakText(m.hira));
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.title = `移出「${m.display}」`;
+        removeBtn.setAttribute('aria-label', `移出 ${m.display}`);
+        removeBtn.className = 'absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full flex items-center justify-center text-[10px] leading-none bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--error)] hover:border-[var(--error)] cursor-pointer transition shadow-sm';
+        removeBtn.textContent = '×';
+        removeBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.mistakes.delete(mKey);
+          renderMistakes();
+          updateAddMistakeBtn(false);
+          if (state.mistakeOnly) {
+            if (state.mistakes.size === 0) {
+              state.mistakeOnly = false;
+              el.exitMistakesBtn.classList.add('hidden');
+              rebuildDeck();
+              pickNextQuestion();
+            } else {
+              rebuildDeck();
+              if (state.currentQuestion && `${state.currentQuestion.romaji}|${state.currentQuestion.scriptType}` === mKey) {
+                pickNextQuestion();
+              } else {
+                updateStats();
+              }
+            }
+          }
+        });
+
+        chip.appendChild(playBtn);
+        chip.appendChild(removeBtn);
         wrap.appendChild(chip);
       });
       el.mistakeList.appendChild(wrap);
@@ -1058,21 +1073,6 @@
           (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]');
       });
     }
-
-    document.querySelectorAll('.preset-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const p = btn.dataset.preset;
-        if (p === 'ak') state.selectedRows = new Set(['a', 'k']);
-        else if (p === 'w1') state.selectedRows = new Set(['a', 'k', 's', 't', 'n']);
-        else if (p === 'all') state.selectedRows = new Set(GOJUON_ROWS.map(r => r.id));
-        else if (p === 'clear') state.selectedRows = new Set(['a']);
-        state.mistakeOnly = false;
-        el.exitMistakesBtn.classList.add('hidden');
-        renderSetupControls();
-        rebuildDeck();
-        pickNextQuestion();
-      });
-    });
 
     document.querySelectorAll('.quizmode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
